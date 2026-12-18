@@ -2780,7 +2780,7 @@ lsqpack_dec_init (struct lsqpack_dec *dec, void *logger_ctx,
     dec->qpd_opts = opts;
     dec->qpd_logger_ctx = logger_ctx;
     dec->qpd_max_capacity = dyn_table_size;
-    dec->qpd_cur_max_capacity = dyn_table_size;
+    dec->qpd_cur_max_capacity = 0;  /* RFC 9204, Section 3.2.2 */
     dec->qpd_max_entries = dec->qpd_max_capacity / DYNAMIC_ENTRY_OVERHEAD;
     dec->qpd_last_id = dec->qpd_max_entries * 2 - 1;
     dec->qpd_largest_known_id = dec->qpd_max_entries * 2 - 1;
@@ -4542,6 +4542,10 @@ static int
 lsqpack_dec_push_entry (struct lsqpack_dec *dec,
                                         struct lsqpack_dec_table_entry *entry)
 {
+    /* RFC 9204, Section 3.2.2: an entry must fit in an empty table. */
+    if (DTE_SIZE(entry) > dec->qpd_cur_max_capacity)
+        return -1;
+
     if (0 == ringbuf_add(&dec->qpd_dyn_table, entry))
     {
         dec->qpd_cur_capacity += DTE_SIZE(entry);
@@ -4552,8 +4556,7 @@ lsqpack_dec_push_entry (struct lsqpack_dec *dec,
         dec->qpd_last_id = ID_PLUS(dec->qpd_last_id, 1);
         qdec_remove_overflow_entries(dec);
         qdec_process_blocked_headers(dec);
-        if (dec->qpd_cur_capacity <= dec->qpd_cur_max_capacity)
-            return 0;
+        return 0;
     }
 
     return -1;

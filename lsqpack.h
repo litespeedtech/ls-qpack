@@ -342,6 +342,10 @@ enum lsqpack_dec_opts
     LSQPACK_DEC_OPT_HASH_NAMEVAL    = 1 << 2,
 };
 
+/**
+ * `dyn_table_size' is the advertised maximum dynamic table capacity.
+ * The current capacity starts at zero until the encoder sets it.
+ */
 void
 lsqpack_dec_init (struct lsqpack_dec *, void *logger_ctx,
     unsigned dyn_table_size, unsigned max_risked_streams,

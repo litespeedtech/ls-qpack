@@ -432,6 +432,7 @@ run_decoded_headers_test_ext (const struct qpack_header_block_test *test,
                                 test->qhbt_max_risked_streams, &dht_if, opts);
     if (test->qhbt_enc_sz)
     {
+        test_set_capacity(&dec, test->qhbt_table_size);
         s = lsqpack_dec_enc_in(&dec, test->qhbt_enc_buf, test->qhbt_enc_sz);
         assert(s == 0);
     }
@@ -576,6 +577,8 @@ test_dynamic_header_cancellation (void)
      */
     memset(&dhte, 0, sizeof(dhte));
     lsqpack_dec_init(&dec, NULL, 0x1000, 100, &dht_if, 0);
+    s = lsqpack_dec_enc_in(&dec, sdtc_buf, sdtc_sz);
+    assert(s == 0);
     s = lsqpack_dec_enc_in(&dec, enc_buf, enc_sz);
     assert(s == 0);
 
@@ -946,6 +949,7 @@ test_unique_retained_hblock_ctx (void)
     assert(dec.qpd_n_blocked == 1);
     assert(first.unblocked == 0);
 
+    test_set_capacity(&dec, 0x1000);
     s = lsqpack_dec_enc_in(&dec, insert, sizeof(insert));
     assert(s == 0);
     assert(dec.qpd_n_blocked == 0);
@@ -1046,6 +1050,7 @@ test_wonr_name_too_large_huffman (void)
     unsigned char enc_stream[] = "\x7F\xE2\x7F";
 
     lsqpack_dec_init(&dec, stderr, 0x1000, 0, &hset_if, LSQPACK_DEC_OPT_HTTP1X);
+    test_set_capacity(&dec, 0x1000);
     r = lsqpack_dec_enc_in(&dec, enc_stream, 3);
     assert(r == -1);
     lsqpack_dec_cleanup(&dec);
@@ -1062,7 +1067,8 @@ test_wonr_name_too_large_plain (void)
      */
     unsigned char enc_stream[] = "\x5F\xE2\x1F";
 
-    lsqpack_dec_init(&dec, stderr, 0, 0, &hset_if, LSQPACK_DEC_OPT_HTTP1X);
+    lsqpack_dec_init(&dec, stderr, 0x1000, 0, &hset_if, LSQPACK_DEC_OPT_HTTP1X);
+    test_set_capacity(&dec, 0x1000);
     r = lsqpack_dec_enc_in(&dec, enc_stream, 3);
     assert(r == -1);
     lsqpack_dec_cleanup(&dec);
@@ -1079,7 +1085,8 @@ test_wonr_value_too_large_huffman (void)
      */
     unsigned char enc_stream[] = "\x42OK\xFF\x80\x7F";
 
-    lsqpack_dec_init(&dec, stderr, 0, 0, &hset_if, LSQPACK_DEC_OPT_HTTP1X);
+    lsqpack_dec_init(&dec, stderr, 0x1000, 0, &hset_if, LSQPACK_DEC_OPT_HTTP1X);
+    test_set_capacity(&dec, 0x1000);
     r = lsqpack_dec_enc_in(&dec, enc_stream, 6);
     assert(r == -1);
     lsqpack_dec_cleanup(&dec);
@@ -1097,6 +1104,7 @@ test_wonr_value_too_large_plain (void)
     unsigned char enc_stream[] = "\x42OK\x7F\x80\x1F";
 
     lsqpack_dec_init(&dec, stderr, 0x1000, 0, &hset_if, LSQPACK_DEC_OPT_HTTP1X);
+    test_set_capacity(&dec, 0x1000);
     r = lsqpack_dec_enc_in(&dec, enc_stream, 6);
     assert(r == -1);
     lsqpack_dec_cleanup(&dec);
@@ -1115,6 +1123,7 @@ test_winr_value_too_large_huffman (void)
     unsigned char enc_stream[] = "\xFF\x10\xFF\xE5\x7E";
 
     lsqpack_dec_init(&dec, stderr, 0x1000, 0, &hset_if, LSQPACK_DEC_OPT_HTTP1X);
+    test_set_capacity(&dec, 0x1000);
     r = lsqpack_dec_enc_in(&dec, enc_stream, 5);
     assert(r == -1);
     lsqpack_dec_cleanup(&dec);
@@ -1133,6 +1142,7 @@ test_winr_value_too_large_plain (void)
     unsigned char enc_stream[] = "\xFF\x10\x7F\xE5\x1E";
 
     lsqpack_dec_init(&dec, stderr, 0x1000, 0, &hset_if, LSQPACK_DEC_OPT_HTTP1X);
+    test_set_capacity(&dec, 0x1000);
     r = lsqpack_dec_enc_in(&dec, enc_stream, 5);
     assert(r == -1);
     lsqpack_dec_cleanup(&dec);
@@ -1176,6 +1186,7 @@ test_wonr_value_capacity_underflow (void)
     };
 
     lsqpack_dec_init(&dec, stderr, 20, 0, &hset_if, LSQPACK_DEC_OPT_HTTP1X);
+    test_set_capacity(&dec, 20);
     r = lsqpack_dec_enc_in(&dec, enc_stream, sizeof(enc_stream));
     assert(r == -1);
     lsqpack_dec_cleanup(&dec);

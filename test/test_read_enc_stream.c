@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "lsqpack.h"
+#include "lsqpack-test.h"
 
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 
@@ -228,6 +229,7 @@ run_test (const struct test_read_encoder_stream *test)
     {
         lsqpack_dec_init(&dec, NULL, 0x1000, 100, (void *) 1 /* hset */,
                                                     LSQPACK_DEC_OPT_HTTP1X);
+        test_set_capacity(&dec, 0x1000);
 
         off = 0;
         do
@@ -246,6 +248,49 @@ run_test (const struct test_read_encoder_stream *test)
 }
 
 
+static void
+test_dynamic_table_capacity (void)
+{
+    /* RFC 9204, Appendix B.2: :authority=www.example.com costs 57 bytes. */
+    static const unsigned char insert[] = "\xC0\x0Fwww.example.com";
+    static const unsigned char small[] = "\x41x\x01y";
+    struct lsqpack_dec dec;
+    lsqpack_abs_id_t last_id;
+    int r;
+
+    /* The advertised maximum does not enable insertions. */
+    lsqpack_dec_init(&dec, NULL, 220, 1, NULL, 0);
+    assert(dec.qpd_cur_max_capacity == 0);
+    assert(dec.qpd_max_entries == 220 / 32);
+    r = lsqpack_dec_enc_in(&dec, insert, sizeof(insert) - 1);
+    assert(r == -1);
+    lsqpack_dec_cleanup(&dec);
+
+    /* An exact fit is legal, even if it requires eviction. */
+    lsqpack_dec_init(&dec, NULL, 220, 1, NULL, 0);
+    test_set_capacity(&dec, 57);
+    assert(dec.qpd_max_entries == 220 / 32);
+    r = lsqpack_dec_enc_in(&dec, small, sizeof(small) - 1);
+    assert(r == 0);
+    r = lsqpack_dec_enc_in(&dec, insert, sizeof(insert) - 1);
+    assert(r == 0);
+    assert(dec.qpd_cur_capacity == 57);
+    lsqpack_dec_cleanup(&dec);
+
+    /* Reject an oversized entry before evicting anything or advancing IDs. */
+    lsqpack_dec_init(&dec, NULL, 220, 1, NULL, 0);
+    test_set_capacity(&dec, 56);
+    r = lsqpack_dec_enc_in(&dec, small, sizeof(small) - 1);
+    assert(r == 0);
+    last_id = dec.qpd_last_id;
+    r = lsqpack_dec_enc_in(&dec, insert, sizeof(insert) - 1);
+    assert(r == -1);
+    assert(dec.qpd_cur_capacity == 34);
+    assert(dec.qpd_last_id == last_id);
+    lsqpack_dec_cleanup(&dec);
+}
+
+
 #if LSQPACK_DEVEL_MODE
 static void
 test_winr_dynamic_ref_cleanup (void)
@@ -259,6 +304,7 @@ test_winr_dynamic_ref_cleanup (void)
 
     lsqpack_dec_init(&dec, NULL, 0x1000, 100, (void *) 1 /* hset */,
                                                 LSQPACK_DEC_OPT_HTTP1X);
+    test_set_capacity(&dec, 0x1000);
 
     /* First create one dynamic table entry.  It will be referenced by the
      * malformed Insert With Name Reference below.
@@ -296,6 +342,7 @@ main (void)
 
     for (test = tests; test < tests + sizeof(tests) / sizeof(tests[0]); ++test)
         run_test(test);
+    test_dynamic_table_capacity();
     test_winr_dynamic_ref_cleanup();
 
     return 0;
