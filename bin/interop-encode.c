@@ -343,6 +343,7 @@ main (int argc, char **argv)
         perror("lsqpack_enc_init");
         exit(EXIT_FAILURE);
     }
+    write_enc_stream(out, tsu_buf, tsu_buf_sz);
 
     lineno = 0;
     stream_id = 0;

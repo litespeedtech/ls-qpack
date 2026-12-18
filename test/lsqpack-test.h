@@ -1,6 +1,8 @@
 #ifndef LITESPEED_QPACK_TEST_H
 #define LITESPEED_QPACK_TEST_H 1
 
+#include <assert.h>
+
 #ifndef LS_QPACK_USE_LARGE_TABLES
 #define LS_QPACK_USE_LARGE_TABLES 1
 #endif
@@ -21,6 +23,18 @@ lsqpack_enc_enc_str (unsigned prefix_bits, unsigned char *const dst,
 unsigned char *
 lsqpack_enc_int (unsigned char *dst, unsigned char *const end, uint64_t value,
                                                         unsigned prefix_bits);
+
+static inline void
+test_set_capacity (struct lsqpack_dec *dec, unsigned capacity)
+{
+    unsigned char buf[LSQPACK_LONGEST_SDTC] = { 0x20 }, *end;
+    int r;
+
+    end = lsqpack_enc_int(buf, buf + sizeof(buf), capacity, 5);
+    assert(end > buf);
+    r = lsqpack_dec_enc_in(dec, buf, end - buf);
+    assert(r == 0);
+}
 
 int
 lsqpack_dec_int (const unsigned char **src_p, const unsigned char *src_end,
